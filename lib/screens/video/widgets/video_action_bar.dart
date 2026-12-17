@@ -91,7 +91,10 @@ class VideoActionButton extends StatelessWidget {
                             duration: const Duration(milliseconds: 220),
                             curve: Curves.easeOutBack,
                             builder: (context, scale, child) {
-                              return Transform.scale(scale: scale, child: child);
+                              return Transform.scale(
+                                scale: scale,
+                                child: child,
+                              );
                             },
                             child: Icon(
                               icon,
@@ -157,14 +160,14 @@ class _IconAction extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkResponse(
-            radius: 20,
+            radius: 24,
             onTap: () {
               HapticFeedback.lightImpact();
               onTap();
             },
             child: SizedBox(
-              width: 38,
-              height: 38,
+              width: 48,
+              height: 48,
               child: Icon(
                 icon,
                 size: 21,
@@ -250,56 +253,77 @@ class VideoActionBar extends StatelessWidget {
               animation: tripleComboAnimation,
               builder: (context, _) {
                 final tripleProgress = tripleComboAnimation.value;
-                return Row(
-                  children: [
-                    VideoActionButton(
-                      icon: isLiked
-                          ? Icons.thumb_up_alt_rounded
-                          : Icons.thumb_up_alt_outlined,
-                      label: Formatters.formatCount(likeCount),
-                      active: isLiked,
-                      progress: tripleProgress,
-                      onTap: onLikeTap,
-                      onLongPressStart: onLikeLongPressStart,
-                      onLongPressEnd: onLikeLongPressEnd,
-                      onLongPressCancel: onLikeLongPressCancel,
-                    ),
-                    VideoActionButton(
-                      icon: coinCount > 0
-                          ? Icons.monetization_on_rounded
-                          : Icons.monetization_on_outlined,
-                      label: Formatters.formatCount(totalCoins),
-                      semanticLabel: coinCount > 0
-                          ? '投币，共${Formatters.formatCount(totalCoins)}，本人已投$coinCount币'
-                          : '投币，共${Formatters.formatCount(totalCoins)}',
-                      active: coinCount > 0,
-                      progress: tripleProgress,
-                      onTap: onCoinTap,
-                    ),
-                    VideoActionButton(
-                      icon: isFav
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      label: Formatters.formatCount(favCount),
-                      semanticLabel: isFav
-                          ? '已收藏，${Formatters.formatCount(favCount)}，单击取消收藏，长按选择收藏夹'
-                          : '收藏，${Formatters.formatCount(favCount)}，单击一键收藏，长按选择收藏夹',
-                      active: isFav,
-                      progress: tripleProgress,
-                      onTap: onFavTap,
-                      onLongPressStart: (_) => onFavLongPress(),
-                    ),
-                  ],
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final primaryRow = Row(
+                      children: [
+                        VideoActionButton(
+                          icon: isLiked
+                              ? Icons.thumb_up_alt_rounded
+                              : Icons.thumb_up_alt_outlined,
+                          label: Formatters.formatCount(likeCount),
+                          active: isLiked,
+                          progress: tripleProgress,
+                          onTap: onLikeTap,
+                          onLongPressStart: onLikeLongPressStart,
+                          onLongPressEnd: onLikeLongPressEnd,
+                          onLongPressCancel: onLikeLongPressCancel,
+                        ),
+                        VideoActionButton(
+                          icon: coinCount > 0
+                              ? Icons.monetization_on_rounded
+                              : Icons.monetization_on_outlined,
+                          label: Formatters.formatCount(totalCoins),
+                          semanticLabel: coinCount > 0
+                              ? '投币，共${Formatters.formatCount(totalCoins)}，本人已投$coinCount币'
+                              : '投币，共${Formatters.formatCount(totalCoins)}',
+                          active: coinCount > 0,
+                          progress: tripleProgress,
+                          onTap: onCoinTap,
+                        ),
+                        VideoActionButton(
+                          icon: isFav
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          label: Formatters.formatCount(favCount),
+                          semanticLabel: isFav
+                              ? '已收藏，${Formatters.formatCount(favCount)}，单击取消收藏，长按选择收藏夹'
+                              : '收藏，${Formatters.formatCount(favCount)}，单击一键收藏，长按选择收藏夹',
+                          active: isFav,
+                          progress: tripleProgress,
+                          onTap: onFavTap,
+                          onLongPressStart: (_) => onFavLongPress(),
+                        ),
+                      ],
+                    );
+                    // 320px 窄屏无法同时容纳所有操作；三连区横向滚动，分享和工具保持可见。
+                    if (constraints.maxWidth < 144) {
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: SizedBox(width: 144, child: primaryRow),
+                      );
+                    }
+                    return primaryRow;
+                  },
                 );
               },
             ),
           ),
-          VideoActionButton(
-            icon: Icons.share_outlined,
-            label: shareCount > 0 ? Formatters.formatCount(shareCount) : '分享',
-            semanticLabel: '分享视频',
-            active: false,
-            onTap: onShareTap,
+          SizedBox(
+            width: 48,
+            child: Row(
+              children: [
+                VideoActionButton(
+                  icon: Icons.share_outlined,
+                  label: shareCount > 0
+                      ? Formatters.formatCount(shareCount)
+                      : '分享',
+                  semanticLabel: '分享视频',
+                  active: false,
+                  onTap: onShareTap,
+                ),
+              ],
+            ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),

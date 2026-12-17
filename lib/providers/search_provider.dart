@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/search_model.dart';
 import '../models/video_model.dart';
 import '../services/api/search_api_service.dart';
@@ -9,7 +11,7 @@ class SearchProvider extends ChangeNotifier {
   final SearchApiService _searchApiService;
 
   SearchProvider({SearchApiService? searchApiService})
-      : _searchApiService = searchApiService ?? SearchApiService();
+    : _searchApiService = searchApiService ?? SearchApiService();
 
   List<SearchHotItem> _hotSearches = [];
   List<SearchSuggestItem> _suggestions = [];
@@ -86,6 +88,36 @@ class SearchProvider extends ChangeNotifier {
     _history.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('search_history');
+    notifyListeners();
+  }
+
+  /// 单条撤销默认恢复快照顺序；清空撤销保留之后搜索产生的最新顺序。
+  Future<void> restoreHistory(
+    List<String> previousHistory, {
+    bool preferCurrentOrder = false,
+  }) async {
+    if (previousHistory.isEmpty) return;
+    final previous = previousHistory
+        .map((keyword) => keyword.trim())
+        .where((keyword) => keyword.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (preferCurrentOrder) {
+      final currentSet = _history.toSet();
+      _history = [
+        ..._history,
+        ...previous.where((keyword) => !currentSet.contains(keyword)),
+      ];
+    } else {
+      final previousSet = previous.toSet();
+      final addedSinceDelete = _history
+          .where((keyword) => !previousSet.contains(keyword))
+          .toList(growable: false);
+      _history = [...addedSinceDelete, ...previous];
+    }
+    if (_history.length > 20) _history = _history.sublist(0, 20);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('search_history', _history);
     notifyListeners();
   }
 

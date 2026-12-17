@@ -51,21 +51,24 @@ void main() {
       expect(service.isDurationMode, isFalse);
     });
 
-    test('notifyVideoFinished triggers pause callbacks when endOfVideo is active', () {
-      service.setEndOfVideoMode();
-      bool pauseCalled = false;
-      void onPause() {
-        pauseCalled = true;
-      }
+    test(
+      'notifyVideoFinished triggers pause callbacks when endOfVideo is active',
+      () {
+        service.setEndOfVideoMode();
+        bool pauseCalled = false;
+        void onPause() {
+          pauseCalled = true;
+        }
 
-      service.registerPauseCallback(onPause);
-      final handled = service.notifyVideoFinished();
-      expect(handled, isTrue);
-      expect(pauseCalled, isTrue);
-      expect(service.isActive, isFalse);
+        service.registerPauseCallback(onPause);
+        final handled = service.notifyVideoFinished();
+        expect(handled, isTrue);
+        expect(pauseCalled, isTrue);
+        expect(service.isActive, isFalse);
 
-      service.unregisterPauseCallback(onPause);
-    });
+        service.unregisterPauseCallback(onPause);
+      },
+    );
 
     test('notifyVideoFinished does not trigger when mode is none', () {
       bool pauseCalled = false;
@@ -91,7 +94,9 @@ void main() {
       SleepTimerService().cancelTimer();
     });
 
-    testWidgets('Renders sleep timer options and handles selection', (tester) async {
+    testWidgets('Renders sleep timer options and handles selection', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -125,6 +130,37 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 1500));
       await tester.pump(const Duration(milliseconds: 500));
+    });
+
+    testWidgets('short screen can scroll to every timer option', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(390, 480));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => SleepTimerBottomSheet.show(context),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('60 分钟'));
+      await tester.tap(find.text('60 分钟'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(SleepTimerService().isActive, isTrue);
+      expect(SleepTimerService().remainingSeconds, equals(60 * 60));
+      SleepTimerService().cancelTimer();
+      await tester.pump();
     });
   });
 }

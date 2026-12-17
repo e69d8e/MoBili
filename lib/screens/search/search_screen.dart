@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -47,7 +48,10 @@ class _SearchScreenState extends State<SearchScreen>
   void initState() {
     super.initState();
     _textController = TextEditingController(text: widget.initialKeyword ?? '');
-    _categoryTabController = TabController(length: _categories.length, vsync: this);
+    _categoryTabController = TabController(
+      length: _categories.length,
+      vsync: this,
+    );
     _categoryTabController.addListener(_onCategoryTabChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -55,7 +59,11 @@ class _SearchScreenState extends State<SearchScreen>
       final sp = context.read<SearchProvider>();
       sp.init();
       if (widget.initialKeyword != null && widget.initialKeyword!.isNotEmpty) {
-        sp.search(widget.initialKeyword!, order: 'totalrank', category: 'video');
+        sp.search(
+          widget.initialKeyword!,
+          order: 'totalrank',
+          category: 'video',
+        );
       } else {
         // 全新进入搜索页时清理上一次残留结果，回到历史与热搜首页
         sp.resetSearch();
@@ -119,19 +127,13 @@ class _SearchScreenState extends State<SearchScreen>
           .where((u) => u.isNotEmpty)
           .map(DynamicPicture.fromUrl)
           .toList(),
-      stat: DynamicStat(
-        commentCount: article.reply,
-        likeCount: article.like,
-      ),
+      stat: DynamicStat(commentCount: article.reply, likeCount: article.like),
       commentId: article.id,
       commentType: 12,
     );
     Navigator.of(context).push(
       AppRoutes.page(
-        DynamicDetailScreen(
-          dynamicId: dynamicId,
-          initialItem: initialItem,
-        ),
+        DynamicDetailScreen(dynamicId: dynamicId, initialItem: initialItem),
       ),
     );
   }
@@ -145,7 +147,7 @@ class _SearchScreenState extends State<SearchScreen>
       appBar: AppBar(
         titleSpacing: 0,
         title: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 40),
+          constraints: const BoxConstraints(minHeight: 48),
           child: Container(
             margin: const EdgeInsets.only(right: 4.0),
             padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -158,7 +160,8 @@ class _SearchScreenState extends State<SearchScreen>
               controller: _textController,
               focusNode: _focusNode,
               autofocus:
-                  widget.initialKeyword == null || widget.initialKeyword!.isEmpty,
+                  widget.initialKeyword == null ||
+                  widget.initialKeyword!.isEmpty,
               textAlignVertical: TextAlignVertical.center,
               textInputAction: TextInputAction.search,
               style: const TextStyle(fontSize: AppTypography.body),
@@ -188,7 +191,10 @@ class _SearchScreenState extends State<SearchScreen>
                     return IconButton(
                       padding: EdgeInsets.zero,
                       tooltip: '清空搜索词',
-                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                       icon: const Icon(Icons.clear_rounded, size: 16),
                       onPressed: () {
                         _textController.clear();
@@ -198,7 +204,10 @@ class _SearchScreenState extends State<SearchScreen>
                     );
                   },
                 ),
-                suffixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
+                ),
                 border: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -226,7 +235,10 @@ class _SearchScreenState extends State<SearchScreen>
           const SizedBox(width: 4.0),
         ],
       ),
-      body: ResponsiveMaxConstraint(child: _buildBody(searchProvider)),
+      body: ResponsiveMaxConstraint(
+        alignment: Alignment.topCenter,
+        child: _buildBody(searchProvider),
+      ),
     );
   }
 
@@ -322,10 +334,7 @@ class _SearchScreenState extends State<SearchScreen>
           if (matchIdx > 0) TextSpan(text: text.substring(0, matchIdx)),
           TextSpan(
             text: text.substring(matchIdx, matchIdx + query.length),
-            style: TextStyle(
-              color: primaryColor,
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: primaryColor, fontWeight: FontWeight.w600),
           ),
           if (matchIdx + query.length < text.length)
             TextSpan(text: text.substring(matchIdx + query.length)),
@@ -383,8 +392,46 @@ class _SearchScreenState extends State<SearchScreen>
                   tooltip: '清空搜索历史',
                   color: context.colors.textHint,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                  onPressed: () => sp.clearHistory(),
+                  constraints: const BoxConstraints(
+                    minWidth: 44,
+                    minHeight: 44,
+                  ),
+                  onPressed: () async {
+                    final previous = List<String>.from(sp.history);
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('清空搜索历史？'),
+                        content: Text('将删除全部 ${previous.length} 条记录，清空后仍可撤销。'),
+                        actions: [
+                          TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            child: const Text('取消'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: Text(
+                              '清空',
+                              style: TextStyle(color: context.colors.danger),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true) return;
+                    await sp.clearHistory();
+                    if (!mounted) return;
+                    AppToast.show(
+                      context,
+                      '已清空搜索历史',
+                      icon: Icons.delete_outline_rounded,
+                      actionLabel: '撤销',
+                      onAction: () => unawaited(
+                        sp.restoreHistory(previous, preferCurrentOrder: true),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -399,16 +446,23 @@ class _SearchScreenState extends State<SearchScreen>
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: () => _doSearch(h),
-                    onLongPress: () {
+                    onLongPress: () async {
                       HapticFeedback.selectionClick();
-                      sp.removeHistoryItem(h);
-                      AppToast.show(context, '已移除历史记录');
+                      final previous = List<String>.from(sp.history);
+                      await sp.removeHistoryItem(h);
+                      if (!mounted) return;
+                      AppToast.show(
+                        context,
+                        '已删除“$h”',
+                        icon: Icons.delete_outline_rounded,
+                        actionLabel: '撤销',
+                        onAction: () => unawaited(sp.restoreHistory(previous)),
+                      );
                     },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10.0,
-                        vertical: 5.0,
-                      ),
+                    child: Container(
+                      alignment: Alignment.center,
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
                       child: Text(
                         h,
                         style: TextStyle(
@@ -518,7 +572,9 @@ class _SearchScreenState extends State<SearchScreen>
 
   Widget _buildSearchResults(SearchProvider sp) {
     final primaryColor = Theme.of(context).colorScheme.primary;
-    final targetIdx = _categories.indexWhere((c) => c.key == sp.currentCategory);
+    final targetIdx = _categories.indexWhere(
+      (c) => c.key == sp.currentCategory,
+    );
     if (targetIdx >= 0 &&
         targetIdx != _categoryTabController.index &&
         !_categoryTabController.indexIsChanging) {
@@ -584,14 +640,11 @@ class _SearchScreenState extends State<SearchScreen>
   }
 
   Widget _buildVideoResultsTab(SearchProvider sp) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final sortBarHeight = math.max(38.0, 34.0 * textScale);
-
     return Column(
       children: [
         // 横向可滚动排序胶囊，兼容大字体不溢出
         SizedBox(
-          height: sortBarHeight,
+          height: 60,
           child: ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(
@@ -652,12 +705,11 @@ class _SearchScreenState extends State<SearchScreen>
                 ResponsiveGridConfig.calculateCrossAxisCountForWidth(
                   constraints.maxWidth,
                 );
-            final mainAxisExtent =
-                ResponsiveGridConfig.calculateMainAxisExtent(
-                  context,
-                  availableWidth: constraints.maxWidth,
-                  crossAxisCount: crossAxisCount,
-                );
+            final mainAxisExtent = ResponsiveGridConfig.calculateMainAxisExtent(
+              context,
+              availableWidth: constraints.maxWidth,
+              crossAxisCount: crossAxisCount,
+            );
             return CustomScrollView(
               primary: false,
               scrollCacheExtent: ScrollCacheExtent.pixels(600.0),
@@ -752,7 +804,8 @@ class _SearchScreenState extends State<SearchScreen>
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
           itemCount:
-              sp.searchUsers.length + ((sp.isLoadingMore || !sp.hasMore) ? 1 : 0),
+              sp.searchUsers.length +
+              ((sp.isLoadingMore || !sp.hasMore) ? 1 : 0),
           separatorBuilder: (ctx, _) => Divider(
             height: 1,
             thickness: 0.5,
@@ -802,7 +855,8 @@ class _SearchScreenState extends State<SearchScreen>
           scrollCacheExtent: ScrollCacheExtent.pixels(600.0),
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-          itemCount: sp.searchArticles.length +
+          itemCount:
+              sp.searchArticles.length +
               ((sp.isLoadingMore || !sp.hasMore) ? 1 : 0),
           separatorBuilder: (ctx, _) => const SizedBox(height: 10.0),
           itemBuilder: (ctx, idx) {
@@ -848,11 +902,7 @@ class _SearchScreenState extends State<SearchScreen>
     );
   }
 
-  Widget _buildSortChip(
-    String label,
-    String orderKey,
-    SearchProvider sp,
-  ) {
+  Widget _buildSortChip(String label, String orderKey, SearchProvider sp) {
     final isSelected = sp.currentOrder == orderKey;
     final primaryColor = Theme.of(context).colorScheme.primary;
 
@@ -866,6 +916,7 @@ class _SearchScreenState extends State<SearchScreen>
         onTap: () => sp.changeOrder(orderKey),
         child: Container(
           alignment: Alignment.center,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 10.0),
           child: Text(
             label,
@@ -900,9 +951,8 @@ class _SearchScreenState extends State<SearchScreen>
 
     return InkWell(
       onTap: () {
-        Navigator.of(context).push(
-          AppRoutes.page(UpSpaceScreen(mid: user.mid)),
-        );
+        Navigator.of(context)
+            .push(AppRoutes.page(UpSpaceScreen(mid: user.mid)));
       },
       borderRadius: AppRadius.card,
       child: Padding(
@@ -1071,7 +1121,9 @@ class _SearchScreenState extends State<SearchScreen>
                           onTap: article.mid > 0
                               ? () {
                                   Navigator.of(context).push(
-                                    AppRoutes.page(UpSpaceScreen(mid: article.mid)),
+                                    AppRoutes.page(
+                                      UpSpaceScreen(mid: article.mid),
+                                    ),
                                   );
                                 }
                               : null,

@@ -267,24 +267,56 @@ void main() {
         expect(find.text(msg), findsOneWidget);
 
         final positioned = tester.widget<Positioned>(
-          find.ancestor(
-            of: find.text(msg),
-            matching: find.byType(Positioned),
-          ),
+          find.ancestor(of: find.text(msg), matching: find.byType(Positioned)),
         );
         expect(positioned.bottom, greaterThanOrEqualTo(284.0));
 
         final ignorePointer = tester.widget<IgnorePointer>(
-          find.ancestor(
-            of: find.text(msg),
-            matching: find.byType(IgnorePointer),
-          ).first,
+          find
+              .ancestor(
+                of: find.text(msg),
+                matching: find.byType(IgnorePointer),
+              )
+              .first,
         );
         expect(ignorePointer.ignoring, isTrue);
 
-        // 等待内置 1300ms 自动关闭定时器完成，避免测试结束残留 pending timer
-        await tester.pump(const Duration(milliseconds: 1500));
+        // 大字体下提示会延长展示，等待自动关闭避免残留计时器。
+        await tester.pump(const Duration(milliseconds: 6500));
       },
     );
+
+    testWidgets('AppToast keeps undo available and handles the action', (
+      tester,
+    ) async {
+      var restored = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => AppToast.show(
+                  context,
+                  '已删除',
+                  actionLabel: '撤销',
+                  onAction: () => restored = true,
+                ),
+                child: const Text('Trigger'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Trigger'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(seconds: 7));
+      expect(find.text('撤销'), findsOneWidget);
+
+      await tester.tap(find.text('撤销'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(restored, isTrue);
+      expect(find.text('已删除'), findsNothing);
+    });
   });
 }

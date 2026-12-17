@@ -203,13 +203,12 @@ class HomeScreenState extends State<HomeScreen>
                         label: '搜索：$hintText',
                         child: InkWell(
                           onTap: () {
-                            Navigator.of(context).push(
-                              AppRoutes.page(const SearchScreen()),
-                            );
+                            Navigator.of(context)
+                                .push(AppRoutes.page(const SearchScreen()));
                           },
                           borderRadius: AppRadius.of(AppRadius.pill),
                           child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 38),
+                            constraints: const BoxConstraints(minHeight: 48),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSpacing.md,
@@ -229,17 +228,22 @@ class HomeScreenState extends State<HomeScreen>
                                   const SizedBox(width: 6.0),
                                   Expanded(
                                     child: AnimatedSwitcher(
-                                      duration: (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+                                      duration:
+                                          (MediaQuery.maybeDisableAnimationsOf(
+                                                context,
+                                              ) ??
+                                              false)
                                           ? Duration.zero
                                           : const Duration(milliseconds: 240),
-                                      layoutBuilder: (currentChild, previousChildren) =>
-                                          Stack(
-                                        alignment: Alignment.centerLeft,
-                                        children: [
-                                          ...previousChildren,
-                                          ?currentChild,
-                                        ],
-                                      ),
+                                      layoutBuilder:
+                                          (currentChild, previousChildren) =>
+                                              Stack(
+                                                alignment: Alignment.centerLeft,
+                                                children: [
+                                                  ...previousChildren,
+                                                  ?currentChild,
+                                                ],
+                                              ),
                                       child: Text(
                                         hintText,
                                         key: ValueKey(hintText),
@@ -264,12 +268,14 @@ class HomeScreenState extends State<HomeScreen>
                       icon: const Icon(Icons.watch_later_outlined, size: 21),
                       tooltip: '稍后观看',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                       color: context.colors.textSub,
                       onPressed: () {
-                        Navigator.of(context).push(
-                          AppRoutes.page(const WatchLaterScreen()),
-                        );
+                        Navigator.of(context)
+                            .push(AppRoutes.page(const WatchLaterScreen()));
                       },
                     ),
                   ],
@@ -624,9 +630,7 @@ class _SliverSkeletonWrapper extends StatelessWidget {
           handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
         ),
         const SliverFillRemaining(
-          child: ResponsiveMaxConstraint(
-            child: VideoGridSkeleton(),
-          ),
+          child: ResponsiveMaxConstraint(child: VideoGridSkeleton()),
         ),
       ],
     );
@@ -659,10 +663,7 @@ class _FirstPageStateSliver extends StatelessWidget {
           SliverOverlapInjector(
             handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
           ),
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: child,
-          ),
+          SliverFillRemaining(hasScrollBody: false, child: child),
         ],
       ),
     );
@@ -721,14 +722,15 @@ class _CommonVideoGrid extends StatelessWidget {
         onRefresh: onRefresh,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final maxWidth = constraints.maxWidth
-                .clamp(0.0, ResponsiveUtil.maxContentWidth);
-            final horizontalInset =
-                ((constraints.maxWidth - maxWidth) / 2).clamp(0.0, double.infinity);
+            final maxWidth = constraints.maxWidth.clamp(
+              0.0,
+              ResponsiveUtil.maxContentWidth,
+            );
+            final horizontalInset = ((constraints.maxWidth - maxWidth) / 2)
+                .clamp(0.0, double.infinity);
             final crossAxisCount =
                 ResponsiveGridConfig.calculateCrossAxisCountForWidth(maxWidth);
-            final mainAxisExtent =
-                ResponsiveGridConfig.calculateMainAxisExtent(
+            final mainAxisExtent = ResponsiveGridConfig.calculateMainAxisExtent(
               context,
               availableWidth: maxWidth,
               crossAxisCount: crossAxisCount,
@@ -739,8 +741,9 @@ class _CommonVideoGrid extends StatelessWidget {
               scrollCacheExtent: ScrollCacheExtent.pixels(600.0),
               slivers: [
                 SliverOverlapInjector(
-                  handle:
-                      NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+                  handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                    context,
+                  ),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(

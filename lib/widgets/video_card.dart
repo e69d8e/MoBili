@@ -52,7 +52,10 @@ class _VideoCardState extends State<VideoCard> {
       shape: RoundedRectangleBorder(borderRadius: AppRadius.sheet),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.sm),
+          padding: const EdgeInsets.only(
+            top: AppSpacing.sm,
+            bottom: AppSpacing.sm,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -140,12 +143,14 @@ class _VideoCardState extends State<VideoCard> {
                     Icons.person_outline_rounded,
                     color: context.colors.textSub,
                   ),
-                  title: Text('进入 ${video.owner.name.isNotEmpty ? video.owner.name : "UP主"} 的空间'),
+                  title: Text(
+                    '进入 ${video.owner.name.isNotEmpty ? video.owner.name : "UP主"} 的空间',
+                  ),
                   onTap: () {
                     Navigator.of(ctx).pop();
-                    Navigator.of(context).push(
-                      AppRoutes.page(UpSpaceScreen(mid: video.owner.mid)),
-                    );
+                    Navigator.of(
+                      context,
+                    ).push(AppRoutes.page(UpSpaceScreen(mid: video.owner.mid)));
                   },
                 ),
               ListTile(
@@ -383,7 +388,9 @@ class _VideoCardState extends State<VideoCard> {
                               Flexible(
                                 flex: 0,
                                 child: Container(
-                                  constraints: const BoxConstraints(maxWidth: 68),
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 68,
+                                  ),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 5,
                                     vertical: 1.5,
@@ -427,24 +434,19 @@ class _VideoCardState extends State<VideoCard> {
                                 ),
                               ),
                             ),
-                            // 单一「更多」入口：收拢稍后看/不感兴趣/进空间/分享，扩展触控涟漪半径且不撑高底部行
-                            Semantics(
-                              button: true,
-                              label: '更多选项',
-                              child: Tooltip(
-                                message: '更多选项',
-                                child: InkResponse(
-                                  onTap: () => _showQuickMenu(context),
-                                  radius: 22,
-                                  child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(6, 2, 0, 2),
-                                    child: Icon(
-                                      Icons.more_vert_rounded,
-                                      size: 16,
-                                      color: context.colors.textHint,
-                                    ),
-                                  ),
-                                ),
+                            // 48px 目标保证单手操作；卡片高度计算同步预留这一行。
+                            IconButton(
+                              tooltip: '更多选项',
+                              onPressed: () => _showQuickMenu(context),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              icon: Icon(
+                                Icons.more_vert_rounded,
+                                size: 18,
+                                color: context.colors.textHint,
                               ),
                             ),
                           ],

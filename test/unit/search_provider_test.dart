@@ -120,37 +120,79 @@ void main() {
       provider = SearchProvider(searchApiService: fakeService);
     });
 
-    test('init loads history from SharedPreferences and fetches hot searches', () async {
-      await provider.init();
-      expect(provider.history, equals(['历史词1', '历史词2']));
-      expect(provider.hotSearches.length, equals(2));
-      expect(provider.hotSearches.first.keyword, equals('热搜词1'));
-    });
+    test(
+      'init loads history from SharedPreferences and fetches hot searches',
+      () async {
+        await provider.init();
+        expect(provider.history, equals(['历史词1', '历史词2']));
+        expect(provider.hotSearches.length, equals(2));
+        expect(provider.hotSearches.first.keyword, equals('热搜词1'));
+      },
+    );
 
-    test('addHistory deduplicates, trims, moves to front, and caps at 20', () async {
-      await provider.init();
+    test(
+      'addHistory deduplicates, trims, moves to front, and caps at 20',
+      () async {
+        await provider.init();
 
-      // Add a new keyword
-      await provider.addHistory('  Flutter  ');
-      expect(provider.history.first, equals('Flutter'));
-      expect(provider.history.length, equals(3));
+        // Add a new keyword
+        await provider.addHistory('  Flutter  ');
+        expect(provider.history.first, equals('Flutter'));
+        expect(provider.history.length, equals(3));
 
-      // Re-add an existing keyword: should move to front
-      await provider.addHistory('历史词2');
-      expect(provider.history.first, equals('历史词2'));
-      expect(provider.history.length, equals(3));
+        // Re-add an existing keyword: should move to front
+        await provider.addHistory('历史词2');
+        expect(provider.history.first, equals('历史词2'));
+        expect(provider.history.length, equals(3));
 
-      // Cap at 20 items
-      for (int i = 0; i < 25; i++) {
-        await provider.addHistory('词条$i');
-      }
-      expect(provider.history.length, equals(20));
-      expect(provider.history.first, equals('词条24'));
+        // Cap at 20 items
+        for (int i = 0; i < 25; i++) {
+          await provider.addHistory('词条$i');
+        }
+        expect(provider.history.length, equals(20));
+        expect(provider.history.first, equals('词条24'));
 
-      // Clear history
-      await provider.clearHistory();
-      expect(provider.history, isEmpty);
-    });
+        // Clear history
+        await provider.clearHistory();
+        expect(provider.history, isEmpty);
+      },
+    );
+
+    test(
+      'restoreHistory restores deleted items without losing newer searches',
+      () async {
+        await provider.init();
+        await provider.clearHistory();
+        await provider.addHistory('清空后的新词');
+
+        await provider.restoreHistory([
+          '历史词1',
+          '历史词2',
+        ], preferCurrentOrder: true);
+
+        expect(provider.history, ['清空后的新词', '历史词1', '历史词2']);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getStringList('search_history'), provider.history);
+      },
+    );
+
+    test(
+      'restoreHistory preserves reused keyword recency at the cap',
+      () async {
+        await provider.init();
+        final previous = List<String>.generate(20, (i) => '旧词$i');
+        await provider.clearHistory();
+        await provider.addHistory('旧词19');
+        await provider.addHistory('最新词');
+
+        await provider.restoreHistory(previous, preferCurrentOrder: true);
+
+        expect(provider.history.length, 20);
+        expect(provider.history.take(2), ['最新词', '旧词19']);
+        expect(provider.history, contains('旧词0'));
+        expect(provider.history, isNot(contains('旧词18')));
+      },
+    );
 
     test('search and loadMore for video category', () async {
       await provider.search('Flutter');
@@ -211,41 +253,47 @@ void main() {
       expect(provider.currentCategory, equals('video'));
     });
 
-    test('search failure sets errorMessage and returns false without throwing', () async {
-      fakeService.shouldThrow = true;
+    test(
+      'search failure sets errorMessage and returns false without throwing',
+      () async {
+        fakeService.shouldThrow = true;
 
-      final ok = await provider.search('ErrorKeyword');
-      expect(ok, isFalse);
-      expect(provider.errorMessage, isNotNull);
-      expect(provider.isLoading, isFalse);
-      expect(provider.hasSearched, isTrue);
+        final ok = await provider.search('ErrorKeyword');
+        expect(ok, isFalse);
+        expect(provider.errorMessage, isNotNull);
+        expect(provider.isLoading, isFalse);
+        expect(provider.hasSearched, isTrue);
 
-      // 重试成功后错误被清除
-      fakeService.shouldThrow = false;
-      final okRetry = await provider.search('ErrorKeyword');
-      expect(okRetry, isTrue);
-      expect(provider.errorMessage, isNull);
-      expect(provider.searchResults, isNotEmpty);
-    });
+        // 重试成功后错误被清除
+        fakeService.shouldThrow = false;
+        final okRetry = await provider.search('ErrorKeyword');
+        expect(okRetry, isTrue);
+        expect(provider.errorMessage, isNull);
+        expect(provider.searchResults, isNotEmpty);
+      },
+    );
 
-    test('loadMore failure does not skip pages (page-skip regression)', () async {
-      await provider.search('Flutter');
-      expect(provider.searchResults.length, equals(1));
-      expect(fakeService.requestedVideoPages, equals([1]));
+    test(
+      'loadMore failure does not skip pages (page-skip regression)',
+      () async {
+        await provider.search('Flutter');
+        expect(provider.searchResults.length, equals(1));
+        expect(fakeService.requestedVideoPages, equals([1]));
 
-      fakeService.shouldThrow = true;
-      final ok = await provider.loadMore();
-      expect(ok, isFalse);
-      expect(provider.searchResults.length, equals(1));
+        fakeService.shouldThrow = true;
+        final ok = await provider.loadMore();
+        expect(ok, isFalse);
+        expect(provider.searchResults.length, equals(1));
 
-      // 重试必须仍请求第 2 页，而不是跳到第 3 页
-      fakeService.shouldThrow = false;
-      final okRetry = await provider.loadMore();
-      expect(okRetry, isTrue);
-      expect(fakeService.requestedVideoPages, equals([1, 2, 2]));
-      expect(provider.searchResults.length, equals(2));
-      expect(provider.searchResults.last.bvid, equals('BVsearch_Flutter_2'));
-    });
+        // 重试必须仍请求第 2 页，而不是跳到第 3 页
+        fakeService.shouldThrow = false;
+        final okRetry = await provider.loadMore();
+        expect(okRetry, isTrue);
+        expect(fakeService.requestedVideoPages, equals([1, 2, 2]));
+        expect(provider.searchResults.length, equals(2));
+        expect(provider.searchResults.last.bvid, equals('BVsearch_Flutter_2'));
+      },
+    );
 
     test('hasMore flips false when a page returns empty', () async {
       await provider.search('Flutter');

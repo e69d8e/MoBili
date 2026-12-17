@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../models/comment_model.dart';
 import '../screens/up/up_space_screen.dart';
 import '../services/api/comment_api_service.dart';
@@ -47,11 +48,8 @@ class _CommentItemWidgetState extends State<CommentItemWidget> {
 
   void _navigateToUpSpace(int mid) {
     if (mid > 0) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (ctx) => UpSpaceScreen(mid: mid),
-        ),
-      );
+      Navigator.of(context)
+          .push(MaterialPageRoute(builder: (ctx) => UpSpaceScreen(mid: mid)));
     }
   }
 
@@ -177,8 +175,8 @@ class _CommentItemWidgetState extends State<CommentItemWidget> {
                           borderRadius: BorderRadius.circular(6),
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 36,
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -202,7 +200,9 @@ class _CommentItemWidgetState extends State<CommentItemWidget> {
                                           : Icons.thumb_up_alt_outlined,
                                       size: 14,
                                       color: _isLiked
-                                          ? Theme.of(context).colorScheme.primary
+                                          ? Theme.of(context)
+                                                .colorScheme
+                                                .primary
                                           : (context.colors.textHint),
                                     ),
                                   ),
@@ -214,8 +214,8 @@ class _CommentItemWidgetState extends State<CommentItemWidget> {
                                         fontSize: 11,
                                         color: _isLiked
                                             ? Theme.of(context)
-                                                .colorScheme
-                                                .primary
+                                                  .colorScheme
+                                                  .primary
                                             : (context.colors.textHint),
                                       ),
                                     ),
@@ -238,8 +238,8 @@ class _CommentItemWidgetState extends State<CommentItemWidget> {
                           borderRadius: BorderRadius.circular(6),
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 36,
+                              minWidth: 48,
+                              minHeight: 48,
                             ),
                             child: Center(
                               widthFactor: 1.0,
@@ -273,7 +273,9 @@ class _CommentItemWidgetState extends State<CommentItemWidget> {
                         children: [
                           ...item.replies.take(3).map((sub) {
                             return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 2.0),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 2.0,
+                              ),
                               child: Text.rich(
                                 TextSpan(
                                   children: [
@@ -285,9 +287,12 @@ class _CommentItemWidgetState extends State<CommentItemWidget> {
                                         child: Material(
                                           color: Colors.transparent,
                                           child: InkWell(
-                                            borderRadius: BorderRadius.circular(4),
-                                            onTap: () =>
-                                                _navigateToUpSpace(sub.member.mid),
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                            onTap: () => _navigateToUpSpace(
+                                              sub.member.mid,
+                                            ),
                                             child: Text(
                                               '${sub.member.uname}: ',
                                               style: TextStyle(

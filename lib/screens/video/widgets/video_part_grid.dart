@@ -159,8 +159,13 @@ class VideoPartGrid extends StatelessWidget {
   final int? crossAxisCount;
   final ScrollController? controller;
 
-  /// 宫格单元固定高度；面板据此估算自身高度，短列表不会被撑满全屏。
-  static const double tileHeight = 76.0;
+  /// 正常字体下容纳序号、两行标题与时长；大字体按文字部分等比增加高度。
+  /// 面板和滚动定位必须使用同一高度，避免放大字体后内容裁切或定位漂移。
+  static const double tileHeight = 82.0;
+
+  static double tileHeightForTextScale(double textScale) {
+    return 20.0 + 62.0 * math.max(1.0, textScale);
+  }
 
   static int columnsForWidth(double width) {
     if (width >= 1000) return 6;
@@ -188,6 +193,8 @@ class VideoPartGrid extends StatelessWidget {
     final shown = _windowSlice(display);
     final columns =
         crossAxisCount ?? columnsForWidth(MediaQuery.of(context).size.width);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final itemHeight = tileHeightForTextScale(textScale);
 
     // 缓存状态收敛到单个分P节点内部监听，避免下载进度每 400ms 触发整张网格重建
     return GridView.builder(
@@ -202,7 +209,7 @@ class VideoPartGrid extends StatelessWidget {
         crossAxisCount: columns,
         mainAxisSpacing: 8.0,
         crossAxisSpacing: 8.0,
-        mainAxisExtent: tileHeight,
+        mainAxisExtent: itemHeight,
       ),
       itemCount: shown.length,
       itemBuilder: (ctx, i) {
@@ -298,7 +305,9 @@ class _VideoPartGridSheetState extends State<VideoPartGridSheet> {
         ? (widget.pages.length - 1 - widget.selectedIndex)
         : widget.selectedIndex;
     final row = displayIndex ~/ columns;
-    final target = row * (VideoPartGrid.tileHeight + 8.0);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final itemHeight = VideoPartGrid.tileHeightForTextScale(textScale);
+    final target = row * (itemHeight + 8.0);
     final maxExtent = _gridController.position.maxScrollExtent;
     final clamped = target.clamp(0.0, maxExtent);
     if (animate) {
@@ -320,8 +329,9 @@ class _VideoPartGridSheetState extends State<VideoPartGridSheet> {
       MediaQuery.of(context).size.width,
     );
     final rows = (widget.pages.length / columns).ceil();
-    final gridHeight =
-        rows * VideoPartGrid.tileHeight + math.max(0, rows - 1) * 8.0;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final itemHeight = VideoPartGrid.tileHeightForTextScale(textScale);
+    final gridHeight = rows * itemHeight + math.max(0, rows - 1) * 8.0;
     // 把手 + 标题行 + 自动连播行 + 分隔 + 内边距
     const chromeHeight = 14.0 + 48.0 + 40.0 + 9.0 + 12.0;
     final sheetHeight = math.min(
@@ -434,7 +444,10 @@ class _VideoPartGridSheetState extends State<VideoPartGridSheet> {
                       ),
                       const SizedBox(width: 6),
                       const Expanded(
-                        child: Text('播完自动连播下一集', style: TextStyle(fontSize: 12)),
+                        child: Text(
+                          '播完自动连播下一集',
+                          style: TextStyle(fontSize: 12),
+                        ),
                       ),
                       Switch(
                         value: _autoPlayNext,

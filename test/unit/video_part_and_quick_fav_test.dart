@@ -178,6 +178,43 @@ void main() {
       expect(find.byType(VideoPartTile), findsNWidgets(3));
     });
 
+    for (final textScale in [1.0, 1.4]) {
+      testWidgets('序号、两行标题和时长在 ${textScale}x 字体下不溢出', (tester) async {
+        final page = VideoPage(
+          cid: 1001,
+          page: 1,
+          from: 'vupload',
+          part: 'Day1-01.安装Dart基础学习环境',
+          duration: 437,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+              child: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 106.2,
+                    height: VideoPartGrid.tileHeightForTextScale(textScale),
+                    child: VideoPartTile(
+                      page: page,
+                      number: 1,
+                      isPlaying: false,
+                      isCached: false,
+                      isDownloading: false,
+                      onTap: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('选集面板打开时滚到当前播放的分 P', (tester) async {
       final pages = List.generate(30, (i) => _page(i));
       await tester.pumpWidget(

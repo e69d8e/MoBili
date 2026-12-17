@@ -1,11 +1,16 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../theme/overlay_colors.dart';
+
 import 'package:flutter/services.dart';
+
 import '../models/dynamic_model.dart';
+import '../services/storage/image_save_service.dart';
 import 'app_toast.dart';
 import 'zoomable_image.dart';
 
@@ -13,12 +18,14 @@ class ImageViewer extends StatefulWidget {
   final List<DynamicPicture> pictures;
   final int initialIndex;
   final String? heroPrefix;
+  final Future<ImageSaveResult> Function(String url)? imageSaver;
 
   const ImageViewer({
     super.key,
     required this.pictures,
     this.initialIndex = 0,
     this.heroPrefix,
+    this.imageSaver,
   });
 
   /// Opens the image viewer in full screen
@@ -54,11 +61,13 @@ class ImageViewer extends StatefulWidget {
   State<ImageViewer> createState() => _ImageViewerState();
 }
 
-class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStateMixin {
+class _ImageViewerState extends State<ImageViewer>
+    with SingleTickerProviderStateMixin {
   late final PageController _pageController;
   late int _currentIndex;
   bool _showUi = true;
   bool _isZoomed = false;
+  bool _isSaving = false;
 
   // Drag-to-dismiss state（位移由 ZoomableImage 的下滑手势回调驱动）
   Offset _dragOffset = Offset.zero;
@@ -75,15 +84,16 @@ class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStat
     _currentIndex = widget.initialIndex.clamp(0, widget.pictures.length - 1);
     _pageController = PageController(initialPage: _currentIndex);
 
-    _resetController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-    )..addListener(() {
-        setState(() {
-          _dragOffset = _offsetAnimation.value;
-          _bgOpacity = _opacityAnimation.value;
+    _resetController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 200),
+        )..addListener(() {
+          setState(() {
+            _dragOffset = _offsetAnimation.value;
+            _bgOpacity = _opacityAnimation.value;
+          });
         });
-      });
   }
 
   @override
@@ -161,6 +171,7 @@ class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStat
   }
 
   void _showActionSheet() {
+    if (_isSaving) return;
     final curPic = widget.pictures[_currentIndex];
     showModalBottomSheet(
       context: context,
@@ -175,7 +186,10 @@ class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStat
             children: [
               ListTile(
                 leading: const Icon(Icons.copy_rounded, color: Colors.white),
-                title: const Text('复制图片链接', style: TextStyle(color: Colors.white, fontSize: 14)),
+                title: const Text(
+                  '复制图片链接',
+                  style: TextStyle(color: Colors.white, fontSize: 14),
+                ),
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: curPic.url));
                   Navigator.of(ctx).pop();
@@ -183,12 +197,17 @@ class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStat
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.download_rounded, color: Colors.white),
-                title: const Text('保存图片', style: TextStyle(color: Colors.white, fontSize: 14)),
+                leading: const Icon(
+                  Icons.download_rounded,
+                  color: Colors.white,
+                ),
+                title: const Text(
+                  '保存图片',
+                  style: TextStyle(color: Colors.white, fontSize: 14),
+                ),
                 onTap: () {
-                  Clipboard.setData(ClipboardData(text: curPic.url));
                   Navigator.of(ctx).pop();
-                  AppToast.show(context, '图片链接已复制', icon: Icons.download_done_rounded);
+                  unawaited(_saveCurrentImage(curPic));
                 },
               ),
               const SizedBox(height: 8.0),
@@ -197,6 +216,29 @@ class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStat
         );
       },
     );
+  }
+
+  Future<void> _saveCurrentImage(DynamicPicture picture) async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+    AppToast.show(context, '正在保存图片…', icon: Icons.download_rounded);
+    try {
+      final saveImage = widget.imageSaver ?? ImageSaveService().saveImage;
+      final result = await saveImage(picture.url);
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        '图片已保存到${result.displayLocation}',
+        icon: Icons.download_done_rounded,
+      );
+    } catch (error) {
+      debugPrint('保存图片失败: $error');
+      if (mounted) {
+        AppToast.show(context, '图片保存失败，请稍后重试', icon: Icons.error_outline);
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -211,9 +253,7 @@ class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStat
         fit: StackFit.expand,
         children: [
           // Black Backdrop
-          Container(
-            color: Colors.black.withValues(alpha: _bgOpacity),
-          ),
+          Container(color: Colors.black.withValues(alpha: _bgOpacity)),
 
           // Images PageView
           Transform.translate(
@@ -257,70 +297,80 @@ class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStat
             top: 0,
             left: 0,
             right: 0,
-            child: AnimatedOpacity(
-              opacity: _showUi && !_isDragging ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 180),
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Close Button
-                      GestureDetector(
-                        onTap: () => Navigator.of(context).pop(),
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.5),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.close_rounded,
-                            color: Colors.white,
-                            size: 22,
-                          ),
-                        ),
+            child: IgnorePointer(
+              ignoring: !_showUi || _isDragging,
+              child: ExcludeSemantics(
+                excluding: !_showUi || _isDragging,
+                child: AnimatedOpacity(
+                  opacity: _showUi && !_isDragging ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 180),
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12.0,
+                        vertical: 8.0,
                       ),
-
-                      // Index Indicator
-                      if (total > 1)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            borderRadius: BorderRadius.circular(12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          // Close Button
+                          IconButton(
+                            tooltip: '关闭图片',
+                            onPressed: () => Navigator.of(context).pop(),
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.black.withValues(
+                                alpha: 0.5,
+                              ),
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(48, 48),
+                              padding: EdgeInsets.zero,
+                            ),
+                            icon: const Icon(Icons.close_rounded, size: 22),
                           ),
-                          child: Text(
-                            '${_currentIndex + 1} / $total',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.5,
+
+                          // Index Indicator
+                          if (total > 1)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12.0,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '${_currentIndex + 1} / $total',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ),
+
+                          // Action Button
+                          IconButton(
+                            tooltip: '图片操作',
+                            onPressed: _isSaving ? null : _showActionSheet,
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.black.withValues(
+                                alpha: 0.5,
+                              ),
+                              foregroundColor: Colors.white,
+                              disabledForegroundColor: Colors.white54,
+                              minimumSize: const Size(48, 48),
+                              padding: EdgeInsets.zero,
+                            ),
+                            icon: const Icon(
+                              Icons.more_horiz_rounded,
+                              size: 22,
                             ),
                           ),
-                        ),
-
-                      // Action Button
-                      GestureDetector(
-                        onTap: _showActionSheet,
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.5),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.more_horiz_rounded,
-                            color: Colors.white,
-                            size: 22,
-                          ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -338,7 +388,10 @@ class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStat
                 duration: const Duration(milliseconds: 180),
                 child: Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12.0,
+                      vertical: 4.0,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.black.withValues(alpha: 0.55),
                       borderRadius: BorderRadius.circular(16),
@@ -347,7 +400,11 @@ class _ImageViewerState extends State<ImageViewer> with SingleTickerProviderStat
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.unfold_more_rounded, size: 14, color: Colors.white70),
+                        Icon(
+                          Icons.unfold_more_rounded,
+                          size: 14,
+                          color: Colors.white70,
+                        ),
                         SizedBox(width: 4),
                         Text(
                           '长图，可双指缩放或滑动查看',
@@ -470,11 +527,18 @@ class _ViewerImageState extends State<_ViewerImage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.broken_image_rounded, size: 48, color: Colors.white38),
+            const Icon(
+              Icons.broken_image_rounded,
+              size: 48,
+              color: Colors.white38,
+            ),
             const SizedBox(height: 8.0),
             Text(
               '图片加载失败',
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 13),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.6),
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -482,10 +546,7 @@ class _ViewerImageState extends State<_ViewerImage> {
     );
 
     if (widget.heroTag != null) {
-      imageWidget = Hero(
-        tag: widget.heroTag!,
-        child: imageWidget,
-      );
+      imageWidget = Hero(tag: widget.heroTag!, child: imageWidget);
     }
 
     return ZoomableImage(

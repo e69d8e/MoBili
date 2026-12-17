@@ -15,9 +15,11 @@ import 'package:mobili/screens/dynamic/dynamic_screen.dart';
 import 'package:mobili/screens/home/home_screen.dart';
 import 'package:mobili/screens/search/search_screen.dart';
 import 'package:mobili/screens/video/listen_video_screen.dart';
+import 'package:mobili/screens/video/widgets/video_action_bar.dart';
 import 'package:mobili/services/player/system_media_control_service.dart';
 import 'package:mobili/services/settings/player_settings_service.dart';
 import 'package:mobili/theme/app_theme.dart';
+import 'package:mobili/utils/responsive_util.dart';
 import 'package:mobili/widgets/audio/mini_audio_player.dart';
 import 'package:mobili/widgets/comment_item_widget.dart';
 import 'package:mobili/widgets/player/bili_video_player.dart';
@@ -387,56 +389,124 @@ void main() {
         expect(find.byTooltip('回复'), findsOneWidget);
         expect(
           tester.getSize(find.byTooltip('点赞')).width,
-          greaterThanOrEqualTo(44.0),
+          greaterThanOrEqualTo(48.0),
         );
         expect(
           tester.getSize(find.byTooltip('回复')).width,
-          greaterThanOrEqualTo(44.0),
+          greaterThanOrEqualTo(48.0),
+        );
+        expect(
+          tester.getSize(find.byTooltip('点赞')).height,
+          greaterThanOrEqualTo(48.0),
+        );
+        expect(
+          tester.getSize(find.byTooltip('回复')).height,
+          greaterThanOrEqualTo(48.0),
         );
       },
     );
 
-    testWidgets('VideoCard exposes accessible more menu tooltip and semantics', (
+    testWidgets('VideoActionBar keeps 48px hit targets on a 320px screen', (
       tester,
     ) async {
-      final video = VideoItem(
-        aid: 10,
-        bvid: 'BV1card',
-        cid: 11,
-        title: '高可读性浅色主题与触控测试视频标题两行截断测试',
-        pic: '',
-        desc: '',
-        duration: 125,
-        pubdate: 1700000000,
-        ctime: 1700000000,
-        owner: Owner(mid: 7, name: '测试UP主', face: ''),
-        stat: Stat(view: 1024, danmaku: 12),
-        rcmdReason: '已关注',
-      );
-
+      await tester.binding.setSurfaceSize(const Size(320, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(
-            textScaler: TextScaler.linear(1.4),
-            disableAnimations: true,
-          ),
-          child: MaterialApp(
-            theme: AppTheme.lightTheme(preset: AppThemePreset.biliPink),
-            home: Scaffold(
-              body: SizedBox(
-                width: 190,
-                height: 220,
-                child: VideoCard(video: video, onTap: () {}),
-              ),
+        MaterialApp(
+          theme: AppTheme.lightTheme(preset: AppThemePreset.biliPink),
+          home: Scaffold(
+            body: VideoActionBar(
+              likeCount: 1,
+              isLiked: false,
+              tripleComboAnimation: const AlwaysStoppedAnimation<double>(0),
+              onLikeTap: () {},
+              onLikeLongPressStart: (_) {},
+              onLikeLongPressEnd: (_) {},
+              onLikeLongPressCancel: () {},
+              coinCount: 0,
+              totalCoins: 0,
+              onCoinTap: () {},
+              isFav: false,
+              favCount: 0,
+              onFavTap: () {},
+              onFavLongPress: () {},
+              onShareTap: () {},
+              isCached: false,
+              isDownloading: false,
+              onCacheTap: () {},
+              onListenTap: () {},
+              isInWatchLater: false,
+              onWatchLaterTap: () {},
             ),
           ),
         ),
       );
-      await tester.pump();
 
       expect(tester.takeException(), isNull);
-      expect(find.byTooltip('更多选项'), findsOneWidget);
+      final primaryActions = find.byType(VideoActionButton);
+      expect(primaryActions, findsNWidgets(4));
+      for (var i = 0; i < 4; i++) {
+        final size = tester.getSize(primaryActions.at(i));
+        expect(size.width, greaterThanOrEqualTo(48.0));
+        expect(size.height, greaterThanOrEqualTo(48.0));
+      }
+      for (final tooltip in ['缓存', '听视频', '稍后看']) {
+        final target = find.byTooltip(tooltip);
+        expect(target, findsOneWidget);
+        expect(tester.getSize(target).width, greaterThanOrEqualTo(48.0));
+        expect(tester.getSize(target).height, greaterThanOrEqualTo(48.0));
+      }
     });
+
+    testWidgets(
+      'VideoCard exposes accessible more menu tooltip and semantics',
+      (tester) async {
+        final video = VideoItem(
+          aid: 10,
+          bvid: 'BV1card',
+          cid: 11,
+          title: '高可读性浅色主题与触控测试视频标题两行截断测试',
+          pic: '',
+          desc: '',
+          duration: 125,
+          pubdate: 1700000000,
+          ctime: 1700000000,
+          owner: Owner(mid: 7, name: '测试UP主', face: ''),
+          stat: Stat(view: 1024, danmaku: 12),
+          rcmdReason: '已关注',
+        );
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(
+              textScaler: TextScaler.linear(1.4),
+              disableAnimations: true,
+            ),
+            child: MaterialApp(
+              theme: AppTheme.lightTheme(preset: AppThemePreset.biliPink),
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => SizedBox(
+                    width: 190,
+                    height: ResponsiveGridConfig.calculateMainAxisExtent(
+                      context,
+                      availableWidth: 190,
+                      horizontalPadding: 0,
+                      crossAxisCount: 1,
+                    ),
+                    child: VideoCard(video: video, onTap: () {}),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byTooltip('更多选项'), findsOneWidget);
+      },
+    );
   });
 
   group('BiliVideoPlayer Desktop Keyboard Shortcuts', () {
@@ -493,43 +563,44 @@ void main() {
       },
     );
 
-    testWidgets('Player shortcuts do not hijack keystrokes while typing in TextField', (
-      tester,
-    ) async {
-      final playerKey = GlobalKey<BiliVideoPlayerState>();
-      final textController = TextEditingController();
-      addTearDown(textController.dispose);
+    testWidgets(
+      'Player shortcuts do not hijack keystrokes while typing in TextField',
+      (tester) async {
+        final playerKey = GlobalKey<BiliVideoPlayerState>();
+        final textController = TextEditingController();
+        addTearDown(textController.dispose);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Column(
-              children: [
-                TextField(controller: textController),
-                SizedBox(
-                  width: 800,
-                  height: 360,
-                  child: BiliVideoPlayer(
-                    key: playerKey,
-                    playUrlInfo: _dummyPlayUrl(),
-                    clock: () => tester.binding.clock.now(),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  TextField(controller: textController),
+                  SizedBox(
+                    width: 800,
+                    height: 360,
+                    child: BiliVideoPlayer(
+                      key: playerKey,
+                      playUrlInfo: _dummyPlayUrl(),
+                      clock: () => tester.binding.clock.now(),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      await tester.tap(find.byType(TextField));
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-      await tester.pump();
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.pump();
 
-      expect(playerKey.currentState!.isFullScreen, isFalse);
-      await tester.pump(const Duration(seconds: 5));
-    });
+        expect(playerKey.currentState!.isFullScreen, isFalse);
+        await tester.pump(const Duration(seconds: 5));
+      },
+    );
   });
 
   group('ScrollController Multi-Attach & PrimaryScrollController Safety', () {
@@ -610,9 +681,7 @@ void main() {
                   capturedCtx = ctx;
                   return const CustomScrollView(
                     slivers: [
-                      SliverToBoxAdapter(
-                        child: CommentSkeleton(itemCount: 3),
-                      ),
+                      SliverToBoxAdapter(child: CommentSkeleton(itemCount: 3)),
                     ],
                   );
                 },

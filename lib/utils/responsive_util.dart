@@ -81,10 +81,12 @@ class ResponsiveGridConfig {
             .clamp(120.0, 600.0);
     // 封面比例统一 16 / 10，贴近国际版 B 站宽敞视觉
     final coverHeight = cardWidth / (16 / 10);
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.4);
-    // 内边距(8+8) + 2行标题(13*1.35*2) + 间距(6) + UP主元信息行(最小24)
+    final textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 1.4);
+    // 内边距(8+8) + 2行标题(13*1.35*2) + 间距(6) + UP主元信息行(48px 触控目标)
     final metaHeight =
-        16.0 + (36.0 * textScale) + 6.0 + math.max(24.0, 18.0 * textScale);
+        16.0 + (36.0 * textScale) + 6.0 + math.max(48.0, 24.0 * textScale);
     return coverHeight + metaHeight + 4.0;
   }
 }
@@ -93,16 +95,19 @@ class ResponsiveGridConfig {
 class ResponsiveMaxConstraint extends StatelessWidget {
   final Widget child;
   final double maxWidth;
+  final AlignmentGeometry alignment;
 
   const ResponsiveMaxConstraint({
     super.key,
     required this.child,
     this.maxWidth = ResponsiveUtil.maxContentWidth,
+    this.alignment = Alignment.center,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return Align(
+      alignment: alignment,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: child,
